@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Secure Access Gate</title>
+    <!-- Load Tailwind CSS for simple, clean styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Set a custom font and ensure the app is centered */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f9fb;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+
+    <div id="app" class="w-full max-w-md bg-white p-8 rounded-xl shadow-2xl border border-gray-100">
+        <h1 class="text-3xl font-bold text-gray-800 mb-6 text-center">Site Access Check</h1>
+        <p class="text-sm text-gray-600 mb-6 text-center">
+            Enter your key below. Data is sent to a server endpoint for validation.
+        </p>
+
+        <form id="accessForm" class="space-y-4">
+            <div>
+                <label for="accessKey" class="block text-sm font-medium text-gray-700 mb-1">Access Key</label>
+                <input
+                    type="password"
+                    id="accessKey"
+                    name="accessKey"
+                    required
+                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 transition duration-150"
+                    placeholder="Enter your secret key"
+                >
+            </div>
+
+            <button
+                type="submit"
+                id="submitButton"
+                class="w-full flex justify-center py-2 px-4 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition duration-200 disabled:opacity-50"
+            >
+                Verify Access
+            </button>
+        </form>
+
+        <div id="message" class="mt-6 p-4 rounded-lg text-sm transition-all duration-300 hidden">
+            <!-- Dynamic message will appear here -->
+        </div>
+
+        <p class="mt-8 text-xs text-center text-red-500">
+            SECURITY WARNING: In a real application, this form MUST submit data over HTTPS to a server that uses
+            secure hashing (like bcrypt) for password storage and comparison. Direct text comparison is unsafe.
+        </p>
+    </div>
+
+    <script>
+        const form = document.getElementById('accessForm');
+        const keyInput = document.getElementById('accessKey');
+        const messageDiv = document.getElementById('message');
+        const submitButton = document.getElementById('submitButton');
+
+        // !!! IMPORTANT: YOU MUST CHANGE THIS URL !!!
+        // It should point to the public domain/IP of your VPS, using the correct port 
+        // if not proxied (e.g., :3000), and must use HTTPS in production.
+        const VPS_API_URL = 'http://103.63.28.118:3000'; // Change this for production deployment
+
+        /**
+         * Generic function to display a message to the user.
+         * @param {string} text - The message to display.
+         * @param {string} type - 'success' or 'error' to determine styling.
+         */
+        function displayMessage(text, type) {
+            messageDiv.textContent = text;
+            messageDiv.classList.remove('hidden', 'bg-green-100', 'text-green-800', 'bg-red-100', 'text-red-800');
+
+            if (type === 'success') {
+                messageDiv.classList.add('bg-green-100', 'text-green-800');
+            } else {
+                messageDiv.classList.add('bg-red-100', 'text-red-800');
+            }
+        }
+
+        /**
+         * Handles the form submission and sends data to the VPS.
+         */
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault(); // Stop the default form submission
+            
+            const accessKey = keyInput.value.trim();
+            messageDiv.classList.add('hidden'); // Clear previous messages
+            submitButton.disabled = true;
+            submitButton.textContent = 'Verifying...';
+
+            // --- API Request Logic ---
+            try {
+                // Using fetch to send the data as a JSON payload
+                const response = await fetch(VPS_API_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    // We send the access key in the body
+                    body: JSON.stringify({ key: accessKey })
+                });
+
+                if (response.ok) {
+                    // This means the server returned a 200-299 status code (Success)
+                    displayMessage('ACCESS GRANTED! You now have access to the site.', 'success');
+                    
+                    // TODO: Here you would typically redirect the user or show the protected content
+                    // window.location.href = '/protected-content.html'; 
+                } else if (response.status === 401 || response.status === 403) {
+                    // Unauthorized or Forbidden status
+                    displayMessage('Access Denied: The key provided is invalid.', 'error');
+                } else {
+                    // Handle other server errors (e.g., 500 Internal Server Error)
+                    displayMessage(`An unexpected server error occurred (Status: ${response.status}).`, 'error');
+                }
+
+            } catch (error) {
+                // This catches network errors (e.g., VPS is down, connection refused)
+                console.error('Network or Fetch Error:', error);
+                displayMessage('Could not connect to the access server. Please check the network connection and URL.', 'error');
+            } finally {
+                // Reset button state regardless of success or failure
+                submitButton.disabled = false;
+                submitButton.textContent = 'Verify Access';
+            }
+        });
+    </script>
+</body>
+</html>
